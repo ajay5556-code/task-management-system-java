@@ -1,3 +1,4 @@
+
 package com.example.task_management_system.config;
 
 import com.example.task_management_system.security.JwtAuthenticationFilter;
@@ -16,6 +17,12 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import java.util.List;
+
 @Configuration
 public class SecurityConfig {
 
@@ -30,13 +37,13 @@ public class SecurityConfig {
         this.userDetailsService = userDetailsService;
     }
 
-    // Password ko BCrypt se encrypt/hash karna
+    // Password encryption
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 
-    // User authentication provider
+    // Authentication provider
     @Bean
     public AuthenticationProvider authenticationProvider() {
 
@@ -56,23 +63,60 @@ public class SecurityConfig {
         return config.getAuthenticationManager();
     }
 
+    // CORS configuration
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+
+        CorsConfiguration configuration = new CorsConfiguration();
+
+        // Allow Vercel frontend
+        configuration.setAllowedOrigins(List.of(
+                "https://task-management-frontend-two-beige.vercel.app"
+        ));
+
+        // Allowed HTTP methods
+        configuration.setAllowedMethods(List.of(
+                "GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"
+        ));
+
+        // Allowed headers
+        configuration.setAllowedHeaders(List.of(
+                "Authorization", "Content-Type"
+        ));
+
+        configuration.setAllowCredentials(false);
+        configuration.setMaxAge(3600L);
+
+        UrlBasedCorsConfigurationSource source =
+                new UrlBasedCorsConfigurationSource();
+
+        source.registerCorsConfiguration("/**", configuration);
+
+        return source;
+    }
+
     // API security configuration
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http)
             throws Exception {
 
         http
-                // REST API ke liye CSRF disable
+                // Enable CORS
+                .cors(cors ->
+                        cors.configurationSource(corsConfigurationSource())
+                )
+
+                // Disable CSRF for REST APIs
                 .csrf(csrf -> csrf.disable())
 
-                // Session use nahi karenge, JWT use hoga
+                // JWT stateless session
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(
                                 SessionCreationPolicy.STATELESS
                         )
                 )
 
-                // Public aur protected APIs
+                // Public and protected APIs
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
                                 "/api/auth/register",
@@ -83,7 +127,7 @@ public class SecurityConfig {
 
                 .authenticationProvider(authenticationProvider())
 
-                // JWT filter add karna
+                // Add JWT filter
                 .addFilterBefore(
                         jwtAuthenticationFilter,
                         UsernamePasswordAuthenticationFilter.class
